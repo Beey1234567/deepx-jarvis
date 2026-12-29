@@ -701,18 +701,17 @@ fun AutomationStudioSheet(
                             }
                             OutlinedButton(
                                 onClick = {
-                                    if (!SkydiveNotificationService.isEnabled(context)) {
-                                        SkydiveNotificationService.openSettings(context)
+                                    if (!accessibilityConnected && !PermissionChecker.isAccessibilityEnabled(context)) {
+                                        PermissionChecker.openAccessibilitySettings(context)
                                     } else {
-                                        notifList = SkydiveNotificationService.getActiveSnapshots(context, limit = 6)
-                                        toast(if (notifList.isEmpty()) "No unread notifications" else "Loaded ${notifList.size} notifications")
+                                        toast("Screen Control is active ✓")
                                     }
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Rounded.NotificationsActive, null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.TouchApp, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Read Alerts")
+                                Text(if (accessibilityConnected) "Control ON" else "Enable Control")
                             }
                         }
 

@@ -291,6 +291,7 @@ class MainActivity : ComponentActivity() {
             var availableUpdate by remember {
                 mutableStateOf(ai.skydive.agent.core.AppUpdateChecker.getCachedUpdate(applicationContext))
             }
+            var updateDialogShownTag by rememberSaveable { mutableStateOf("") }
 
             SkydiveTheme(
                 themePreference = themePref,
@@ -593,6 +594,12 @@ class MainActivity : ComponentActivity() {
                                     triedAccessibilityAndStillOff = false
                                 }
                                 refreshDeviceAndPermsAsync()
+                                scope.launch(Dispatchers.IO) {
+                                    val found = ai.skydive.agent.core.AppUpdateChecker.checkForUpdate(applicationContext, force = false)
+                                    if (found != null) {
+                                        withContext(Dispatchers.Main) { availableUpdate = found }
+                                    }
+                                }
                                 macrosVersion++
                                 syncPipAutoEnter(McpState.isInLiveCall.value)
                                 if (!userStoppedMcp && !McpState.running.value &&
@@ -1155,6 +1162,41 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 } // end else !isInPip
+
+                val promptUpdate = availableUpdate
+                if (promptUpdate != null && updateDialogShownTag != promptUpdate.versionTag && !isInPip && !isInLiveCall) {
+                    AlertDialog(
+                        onDismissRequest = { updateDialogShownTag = promptUpdate.versionTag },
+                        title = { Text("Update Available (${promptUpdate.versionTag})") },
+                        text = {
+                            Text(
+                                buildString {
+                                    append("A new version of DeepX Jarvis is ready.\n\n")
+                                    if (promptUpdate.summary.isNotBlank()) {
+                                        append(promptUpdate.summary)
+                                        append("\n\n")
+                                    }
+                                    append("Tap Download Update to install right over your current app without losing settings.")
+                                }
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    updateDialogShownTag = promptUpdate.versionTag
+                                    ai.skydive.agent.core.AppUpdateChecker.openDownload(this@MainActivity, promptUpdate)
+                                }
+                            ) { Text("Download Update") }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    updateDialogShownTag = promptUpdate.versionTag
+                                }
+                            ) { Text("Later") }
+                        }
+                    )
+                }
 
                 if (showRestrictedGuide && BuildConfig.ENABLE_SCREEN_CONTROL) {
                     ai.skydive.agent.ui.RestrictedSettingsGuideDialog(

@@ -942,16 +942,16 @@ fun PermissionsScreen(
                                 )
                                 Text(
                                     text = if (highlightRestrictedUnlock) {
-                                        "Blocked by 'Restricted setting'? Unlock in 2 taps:"
+                                        "Blocked ('Restricted setting' / 'App was denied access')?"
                                     } else {
-                                        "Switch greyed out on Android 13–16?"
+                                        "Greyed out or blocked on Android 13–16?"
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             Text(
-                                text = "1. Tap Screen Control once so Android shows 'Restricted setting'. 2. Open App Info → ⋮ (top-right) → Allow restricted settings → return & switch ON.",
+                                text = "1. Tap Screen Control → tap Deepx Screen Control once (shows 'Restricted setting' or 'App was denied access'). 2. Tap Open App Info (⋮) → top-right ⋮ → Allow restricted settings. 3. Return to Screen Control & switch ON.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1021,8 +1021,8 @@ fun PermissionsScreen(
             ready && showOnboardingStep -> "Open App"
             ready -> "Done"
             else -> {
-                val missing = permissions.missingCoreLabels.joinToString(", ")
-                "Enable $missing"
+                val next = permissions.missingCoreLabels.firstOrNull() ?: "Permissions"
+                "Enable $next"
             }
         }
         val nextMissingAction: () -> Unit = when {
@@ -6108,7 +6108,7 @@ fun RestrictedSettingsGuideDialog(
                         ) {
                             Text("1. Tap the greyed-out switch FIRST", style = MaterialTheme.typography.labelLarge)
                             Text(
-                                "Open Accessibility (on Oppo/Realme/OnePlus: Settings → Additional settings → Accessibility → Downloaded apps) → Deepx Screen Control → tap the switch once so Android shows 'Restricted setting'. That unlocks the hidden ⋮ menu in App Info.",
+                                "Open Accessibility (on Oppo/Realme/OnePlus: Settings → Additional settings → Accessibility → Downloaded apps) → tap Deepx Screen Control once so Android shows 'Restricted setting' or 'App was denied access'. That unlocks the hidden ⋮ menu in App Info.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
