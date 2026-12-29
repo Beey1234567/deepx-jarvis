@@ -137,7 +137,6 @@ fun AutomationStudioSheet(
     var aliasPhone by remember { mutableStateOf("") }
     var aliases by remember(localTick) { mutableStateOf(ContactsAndCommsHub.listAliases(context)) }
     var showRestrictedWizard by remember { mutableStateOf(false) }
-    var restrictedTargetNotification by remember { mutableStateOf(false) }
 
     // Notifications preview & inline reply
     var notifList by remember { mutableStateOf<List<NotificationSnapshot>>(emptyList()) }
@@ -172,15 +171,10 @@ fun AutomationStudioSheet(
             AutomationFeature.MESSENGER_AUTOMATION,
             AutomationFeature.AUTO_SKIP_ADS ->
                 if (!accessibilityConnected && !PermissionChecker.isAccessibilityEnabled(context)) "Needs Screen Control" else null
-            AutomationFeature.NOTIFICATION_REPLIES ->
-                if (!SkydiveNotificationService.isEnabled(context)) "Needs Notification Access" else null
+            AutomationFeature.NOTIFICATION_REPLIES -> null
             AutomationFeature.FLOATING_OVERLAY_HUD ->
                 if (!Settings.canDrawOverlays(context)) "Needs Overlay Permission" else null
-            AutomationFeature.DIRECT_CALLS_SMS -> {
-                val hasCall = PermissionChecker.hasPermission(context, Manifest.permission.CALL_PHONE)
-                val hasSms = PermissionChecker.hasPermission(context, Manifest.permission.SEND_SMS)
-                if (!hasCall || !hasSms) "Dialer/SMS draft fallback active" else null
-            }
+            AutomationFeature.DIRECT_CALLS_SMS -> null
         }
     }
 
@@ -250,7 +244,7 @@ fun AutomationStudioSheet(
                         )
                         Text(
                             text = if (isFullBuild) {
-                                "Floating Winged Visor HUD, Screen Control, Auto-Scroll, Reels, Messenger, Notification Replies, Direct Call/SMS & Ad-Skip are user-controlled."
+                                "Simple permissions: Screen Control, Floating Overlay, Microphone & Notifications. Calling and SMS use your built-in Dialer & Messages apps safely."
                             } else {
                                 "Autonomous Accessibility, Overlay, Notification Listener & Direct Call/SMS permissions are excluded to stay Play-compliant. Safe user-initiated calling, messaging, Reels launch & tools work right below."
                             },
@@ -924,14 +918,12 @@ fun AutomationStudioSheet(
                                     onClick = {
                                         val isRestrictedTarget =
                                             android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-                                                (feature == AutomationFeature.NOTIFICATION_REPLIES ||
-                                                    feature == AutomationFeature.SCREEN_CONTROL ||
+                                                (feature == AutomationFeature.SCREEN_CONTROL ||
                                                     feature == AutomationFeature.AUTO_SCROLL ||
                                                     feature == AutomationFeature.REELS_AUTOMATION ||
                                                     feature == AutomationFeature.MESSENGER_AUTOMATION ||
                                                     feature == AutomationFeature.AUTO_SKIP_ADS)
                                         if (isRestrictedTarget) {
-                                            restrictedTargetNotification = feature == AutomationFeature.NOTIFICATION_REPLIES
                                             showRestrictedWizard = true
                                         } else {
                                             onOpenPermissions()
@@ -984,10 +976,7 @@ fun AutomationStudioSheet(
     if (showRestrictedWizard) {
         RestrictedSettingsGuideDialog(
             onOpenAppInfo = { PermissionChecker.openAppInfoSettings(context) },
-            onOpenTargetSettings = {
-                if (restrictedTargetNotification) SkydiveNotificationService.openSettings(context)
-                else PermissionChecker.openAccessibilitySettings(context)
-            },
+            onOpenTargetSettings = { PermissionChecker.openAccessibilitySettings(context) },
             onDismiss = { showRestrictedWizard = false }
         )
     }

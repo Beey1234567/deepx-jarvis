@@ -26,7 +26,7 @@ internal enum class PrefPage(val group:String, val title:String, val hint:String
     AI("Voice & AI","Online AI","Connect your API key and choose a voice.",Icons.Rounded.AutoAwesome,"api key google studio groq openrouter"),
     OFFLINE("Voice & AI","On-device AI","Download a model for offline conversations.",Icons.Rounded.CloudDownload,"qwen gemma speed cpu gpu ollama"),
     PHONE("Phone & privacy","Phone controls","Choose what Deepx can tap, read or do in other apps.",Icons.Rounded.TouchApp,"automation studio whatsapp messages notifications reply reels scroll ads routines macros floating visual robot"),
-    ACCESS("Phone & privacy","Permissions",if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) "Files, Screen Control, notifications, calls and overlay." else "Microphone, Notifications & Battery.",Icons.Rounded.Lock,"files storage microphone accessibility screen control notification access contacts calls sms battery overlay privacy permissions स्क्रीन फाइल अनुमति"),
+    ACCESS("Phone & privacy","Permissions",if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) "Screen Control, Overlay, Microphone & Notifications." else "Microphone & Notifications.",Icons.Rounded.Lock,"microphone accessibility screen control notifications overlay privacy permissions update स्क्रीन अनुमति"),
     TASKS("Personal","History","Review recent requests and phone actions.",Icons.Rounded.History,"logs history pause actions"),
     VOICE("Voice & AI","Voice","Choose how Deepx sounds and speaks.",Icons.Rounded.Mic,"hindi english deepx jarvis robot friendly"),
     PROFILE("Personalize","About you","Tell Deepx what to call you and how you prefer answers.",Icons.Rounded.Person,"name instructions profile"),

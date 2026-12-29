@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/DeepX-Jarvis-Thumbnail.png" alt="DeepX Jarvis v4.6.3" width="420" />
+<img src="docs/DeepX-Jarvis-Thumbnail.png" alt="DeepX Jarvis v4.7.0" width="420" />
 
-# DeepX Jarvis (`v4.6.3`)
+# DeepX Jarvis (`v4.7.0`)
 
 **Live 3D Voice & Screen AI Companion for Android**
 
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–36)-3DDC84?logo=android&logoColor=white)](#build-from-source)
-[![Version](https://img.shields.io/badge/Release-v4.6.3%20(build%2070)-8B5CF6)](#release-notes)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-322%2F322%20passed-16A34A)](#verification)
+[![Version](https://img.shields.io/badge/Release-v4.7.0%20(build%2071)-8B5CF6)](#release-notes)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-325%2F325%20passed-16A34A)](#verification)
 
 Kotlin + Jetpack Compose native Android assistant (`ai.skydive.agent`) combining **real-time Gemini Live duplex voice**, **6 Blender Cycles 3D companions**, **universal zero-hardcoding voice screen control**, **on-device OCR/segmentation & LiteRT-LM support**, **SQLite WAL memory**, and a **local loopback MCP bridge**.
 

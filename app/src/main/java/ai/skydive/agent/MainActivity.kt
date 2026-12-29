@@ -92,9 +92,12 @@ class MainActivity : ComponentActivity() {
     private lateinit var voiceEngine: VoiceAssistantEngine
     private val autoListenTrigger = MutableStateFlow(0)
     private val inPipMode = MutableStateFlow(false)
+    @Volatile
+    private var suspendOverlayForSettings = false
 
     private fun isOverlayHudAvailable(): Boolean =
-        BuildConfig.ENABLE_SCREEN_CONTROL &&
+        !suspendOverlayForSettings &&
+            BuildConfig.ENABLE_SCREEN_CONTROL &&
             ai.skydive.agent.core.AutomationSettings.isEnabled(
                 applicationContext,
                 ai.skydive.agent.core.AutomationFeature.FLOATING_OVERLAY_HUD
@@ -283,6 +286,11 @@ class MainActivity : ComponentActivity() {
             var fontPresetId by rememberSaveable { mutableStateOf(AgentPrefs.getFontPreset(applicationContext)) }
             var showA11yDisclosureDialog by rememberSaveable { mutableStateOf(false) }
             var showRestrictedGuide by rememberSaveable { mutableStateOf(false) }
+            var awaitingAccessibilityUnlock by rememberSaveable { mutableStateOf(false) }
+            var triedAccessibilityAndStillOff by rememberSaveable { mutableStateOf(false) }
+            var availableUpdate by remember {
+                mutableStateOf(ai.skydive.agent.core.AppUpdateChecker.getCachedUpdate(applicationContext))
+            }
 
             SkydiveTheme(
                 themePreference = themePref,
@@ -416,10 +424,37 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val mediaFallbackLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestMultiplePermissions()
-                ) {
-                    refreshDeviceAndPermsAsync()
+                fun openScreenControlSafely() {
+                    AgentPrefs.setAccessibilityDisclosureAccepted(applicationContext, true)
+                    val alreadyOn = PermissionChecker.isAccessibilityEnabled(applicationContext)
+                    if (!alreadyOn) {
+                        suspendOverlayForSettings = true
+                        awaitingAccessibilityUnlock = true
+                        PermissionChecker.pauseOverlayForSystemSettings(applicationContext)
+                        android.widget.Toast.makeText(
+                            this@MainActivity,
+                            "Find Deepx Screen Control → switch ON",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    PermissionChecker.openAccessibilitySettings(this@MainActivity)
+                }
+
+                fun openAppInfoForUnlock() {
+                    if (!PermissionChecker.isAccessibilityEnabled(applicationContext)) {
+                        suspendOverlayForSettings = true
+                        PermissionChecker.pauseOverlayForSystemSettings(applicationContext)
+                    }
+                    PermissionChecker.openAppInfoSettings(this@MainActivity)
+                }
+
+                LaunchedEffect(Unit) {
+                    val found = withContext(Dispatchers.IO) {
+                        ai.skydive.agent.core.AppUpdateChecker.checkForUpdate(applicationContext, force = false)
+                    }
+                    if (found != null) {
+                        availableUpdate = found
+                    }
                 }
 
                 var pendingVoiceConsent by remember { mutableStateOf(false) }
@@ -538,6 +573,25 @@ class MainActivity : ComponentActivity() {
                                 val (freshBackend, freshVoice) = VoiceAssistantEngine.getShared(applicationContext)
                                 backend = freshBackend
                                 voiceEngine = freshVoice
+                                val a11yNow = PermissionChecker.isAccessibilityEnabled(applicationContext)
+                                suspendOverlayForSettings = false
+                                if (awaitingAccessibilityUnlock) {
+                                    awaitingAccessibilityUnlock = false
+                                    if (a11yNow) {
+                                        triedAccessibilityAndStillOff = false
+                                        showRestrictedGuide = false
+                                        android.widget.Toast.makeText(
+                                            this@MainActivity,
+                                            "Screen Control enabled!",
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        triedAccessibilityAndStillOff = true
+                                        showRestrictedGuide = true
+                                    }
+                                } else if (a11yNow) {
+                                    triedAccessibilityAndStillOff = false
+                                }
                                 refreshDeviceAndPermsAsync()
                                 macrosVersion++
                                 syncPipAutoEnter(McpState.isInLiveCall.value)
@@ -843,6 +897,7 @@ class MainActivity : ComponentActivity() {
                         permissions = permissions,
                         showBack = true,
                         showOnboardingStep = !openedPermsFromHome && !AgentPrefs.isSetupComplete(applicationContext),
+                        highlightRestrictedUnlock = triedAccessibilityAndStillOff && !permissions.screenControl,
                         onBack = {
                             currentStepName = if (openedPermsFromHome) {
                                 SkydiveStep.HOME.name
@@ -850,37 +905,8 @@ class MainActivity : ComponentActivity() {
                                 SkydiveStep.CONNECT.name
                             }
                         },
-                        onRequestFiles = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                                mediaFallbackLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.READ_MEDIA_IMAGES,
-                                        Manifest.permission.READ_MEDIA_VIDEO,
-                                        Manifest.permission.READ_MEDIA_AUDIO,
-                                        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
-                                    )
-                                )
-                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                mediaFallbackLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.READ_MEDIA_IMAGES,
-                                        Manifest.permission.READ_MEDIA_VIDEO,
-                                        Manifest.permission.READ_MEDIA_AUDIO
-                                    )
-                                )
-                            } else {
-                                mediaFallbackLauncher.launch(
-                                    arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-                                )
-                            }
-                        },
-                        onRequestAccessibility = {
-                            AgentPrefs.setAccessibilityDisclosureAccepted(applicationContext, true)
-                            PermissionChecker.openAccessibilitySettings(this@MainActivity)
-                        },
-                        onOpenAppInfo = {
-                            PermissionChecker.openAppInfoSettings(this@MainActivity)
-                        },
+                        onRequestAccessibility = ::openScreenControlSafely,
+                        onOpenAppInfo = ::openAppInfoForUnlock,
                         onRequestOverlay = {
                             PermissionChecker.openOverlaySettings(this@MainActivity)
                         },
@@ -890,25 +916,9 @@ class MainActivity : ComponentActivity() {
                         onRequestNotifications = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 launchRuntimePerm(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                PermissionChecker.openAppInfoSettings(this@MainActivity)
                             }
-                        },
-                        onRequestContacts = {
-                            launchRuntimePerm(Manifest.permission.READ_CONTACTS)
-                        },
-                        onRequestCalls = {
-                            launchRuntimePerm(Manifest.permission.CALL_PHONE)
-                        },
-                        onRequestWriteSettings = {
-                            PermissionChecker.openWriteSettings(this@MainActivity)
-                        },
-                        onRequestDnd = {
-                            PermissionChecker.openDndSettings(this@MainActivity)
-                        },
-                        onRequestSms = {
-                            launchRuntimePerm(Manifest.permission.SEND_SMS)
-                        },
-                        onRequestNotificationReader = {
-                            PermissionChecker.openNotificationReaderSettings(this@MainActivity)
                         },
                         onContinue = {
                             AgentPrefs.setPermissionsCompletedOnce(applicationContext, true)
@@ -1102,47 +1112,14 @@ class MainActivity : ComponentActivity() {
                         onRequestPermissionMic = {
                             launchRuntimePerm(Manifest.permission.RECORD_AUDIO)
                         },
-                        onRequestPermissionScreen = {
-                            AgentPrefs.setAccessibilityDisclosureAccepted(applicationContext, true)
-                            PermissionChecker.openAccessibilitySettings(this@MainActivity)
-                        },
+                        onRequestPermissionScreen = ::openScreenControlSafely,
                         onRequestPermissionOverlay = {
                             PermissionChecker.openOverlaySettings(this@MainActivity)
-                        },
-                        onRequestPermissionNotifReader = {
-                            PermissionChecker.openNotificationReaderSettings(this@MainActivity)
-                        },
-                        onRequestPermissionContacts = {
-                            launchRuntimePerm(Manifest.permission.READ_CONTACTS)
-                        },
-                        onRequestPermissionCalls = {
-                            launchRuntimePerm(Manifest.permission.CALL_PHONE)
-                        },
-                        onRequestPermissionSms = {
-                            launchRuntimePerm(Manifest.permission.SEND_SMS)
                         },
                         onRequestPermissionNotifications = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 launchRuntimePerm(Manifest.permission.POST_NOTIFICATIONS)
                             } else PermissionChecker.openAppInfoSettings(this@MainActivity)
-                        },
-                        onRequestPermissionBattery = {
-                            PermissionChecker.openBatteryOptimizationSettings(this@MainActivity)
-                        },
-                        onRequestPermissionWriteSettings = {
-                            PermissionChecker.openWriteSettings(this@MainActivity)
-                        },
-                        onRequestPermissionDnd = {
-                            PermissionChecker.openDndSettings(this@MainActivity)
-                        },
-                        onRequestPermissionFiles = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                PermissionChecker.openAllFilesSettings(this@MainActivity)
-                            } else {
-                                mediaFallbackLauncher.launch(
-                                    arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-                                )
-                            }
                         },
                         onRequestPermissionUnlockScreen = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -1150,7 +1127,24 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 showRestrictedGuide = true
                             } else {
-                                PermissionChecker.openAppInfoSettings(this@MainActivity)
+                                openAppInfoForUnlock()
+                            }
+                        },
+                        availableUpdate = availableUpdate,
+                        onDownloadUpdate = { info ->
+                            ai.skydive.agent.core.AppUpdateChecker.openDownload(this@MainActivity, info)
+                        },
+                        onDismissUpdate = { info ->
+                            ai.skydive.agent.core.AppUpdateChecker.dismissUpdate(applicationContext, info.versionTag)
+                            availableUpdate = null
+                        },
+                        onCheckForUpdates = { onResult ->
+                            scope.launch(Dispatchers.IO) {
+                                val found = ai.skydive.agent.core.AppUpdateChecker.checkForUpdate(applicationContext, force = true)
+                                withContext(Dispatchers.Main) {
+                                    availableUpdate = found
+                                    onResult(found)
+                                }
                             }
                         },
                         onConfirmSensitiveAction = ::handleConfirmSensitive,
@@ -1164,12 +1158,8 @@ class MainActivity : ComponentActivity() {
 
                 if (showRestrictedGuide && BuildConfig.ENABLE_SCREEN_CONTROL) {
                     ai.skydive.agent.ui.RestrictedSettingsGuideDialog(
-                        onOpenAppInfo = {
-                            PermissionChecker.openAppInfoSettings(this@MainActivity)
-                        },
-                        onOpenTargetSettings = {
-                            PermissionChecker.openAccessibilitySettings(this@MainActivity)
-                        },
+                        onOpenAppInfo = ::openAppInfoForUnlock,
+                        onOpenTargetSettings = ::openScreenControlSafely,
                         onDismiss = { showRestrictedGuide = false }
                     )
                 }

@@ -165,8 +165,8 @@ fun PrivacyPolicySummaryDialog(onDismiss: () -> Unit) {
                 )
                 if (BuildConfig.ENABLE_SCREEN_CONTROL) {
                     PolicySection(
-                        "Developer controls",
-                        "If enabled, screen control can read interface text and perform gestures. Notification access can reveal messages. Screen sharing and connected tools can include other apps’ content in requests. Disable these features in Android Settings when you finish."
+                        "Screen control & overlay",
+                        "If enabled, screen control can read interface text and perform gestures when you ask, and floating overlay keeps your companion visible across apps. Password and PIN fields are masked. Disable these permissions anytime in Android Settings."
                     )
                 }
                 PolicySection(
